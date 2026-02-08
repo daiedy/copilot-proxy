@@ -2,14 +2,16 @@
 
 # Test script for OpenClaw Proxy
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
 echo "🧪 Testing OpenClaw Proxy Server"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 
 # Check if proxy is running
-if ! ./proxy-control.sh status > /dev/null 2>&1; then
+if ! "$SCRIPT_DIR/proxy-control.sh" status > /dev/null 2>&1; then
   echo "❌ Proxy is not running!"
-  echo "   Run: ./proxy-control.sh start"
+  echo "   Run: $SCRIPT_DIR/proxy-control.sh start"
   exit 1
 fi
 

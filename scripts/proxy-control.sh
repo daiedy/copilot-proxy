@@ -3,7 +3,8 @@
 # OpenClaw Proxy Control Script
 # Управление прокси-сервером для GitHub Copilot
 
-PROXY_SCRIPT="$(cd "$(dirname "$0")" && pwd)/openclaw-proxy.js"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROXY_SCRIPT="$SCRIPT_DIR/../src/openclaw-proxy.js"
 LOG_FILE="/tmp/openclaw-proxy.log"
 PID_FILE="/tmp/openclaw-proxy.pid"
 

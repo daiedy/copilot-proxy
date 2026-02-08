@@ -28,7 +28,7 @@ This will create credentials at: `~/.openclaw/credentials/github-copilot.token.j
 
 4. **Verify token:**
 ```bash
-./check-copilot-status.sh
+./scripts/check-copilot-status.sh
 ```
 
 ## Configuration
@@ -43,12 +43,12 @@ cp .env.example .env
 
 ### Start with auto-token refresh:
 ```bash
-./start-copilot-proxy.sh
+./scripts/start-copilot-proxy.sh
 ```
 
 ### Manual token refresh:
 ```bash
-./force-refresh-copilot.sh
+./scripts/force-refresh-copilot.sh
 ```
 
 ### Verify proxy status:

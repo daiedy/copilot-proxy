@@ -8,36 +8,48 @@
 
 ```
 github-copilot-proxy/
-├── 📄 README.md                    # Главная документация проекта
-├── 📄 SETUP.md                     # Детальная инструкция по настройке
-├── 📄 BEST_PRACTICES.md            # Этот файл - стандарты разработки
-├── 📄 CONTRIBUTING.md              # Правила контрибьютинга (если нужен)
 │
-├── 🔧 Основные скрипты (executable)
+├── 📄 Документация (в корне для GitHub)
+│   ├── README.md                   # Главная документация проекта
+│   ├── SETUP.md                    # Детальная инструкция по настройке
+│   ├── BEST_PRACTICES.md           # Этот файл - стандарты разработки
+│   ├── .env.example                # Шаблон конфигурации
+│   ├── .gitignore                  # Защита чувствительных данных
+│   └── PROXY_README.md             # Оригинальная документация
+│
+├── 📦 src/                         # Основной исходный код
 │   ├── copilot-proxy.js            # Основной прокси-сервер
 │   ├── openclaw-proxy.js           # Альтернативная реализация
-│   └── copilot-token-manager.js    # Менеджмент токенов
-│
-├── 🚀 Утилиты запуска (executable)
-│   ├── start-copilot-proxy.sh      # Запуск с автоматизацией
-│   ├── force-refresh-copilot.sh    # Обновление токена
-│   ├── refresh-copilot-token.sh    # Базовое обновление
-│   └── proxy-control.sh            # Управление процессом
-│
-├── ✅ Мониторинг и тестирование
-│   ├── check-copilot-status.sh     # Проверка статуса
-│   ├── test-proxy.sh               # Тесты прокси
+│   ├── copilot-token-manager.js    # Менеджмент токенов
 │   └── copilot-proxy-additions.js  # Дополнения и расширения
 │
-├── 🔐 Конфигурация (в .gitignore)
-│   ├── .env                        # Локальная конфигурация ❌ не коммитить
-│   └── ~/.openclaw/credentials/    # Токены ❌ не коммитить
+├── 🚀 scripts/                     # Bash скрипты и утилиты
+│   ├── start-copilot-proxy.sh      # Запуск с автоматизацией
+│   ├── force-refresh-copilot.sh    # Обновление токена
+│   ├── proxy-control.sh            # Управление процессом
+│   ├── check-copilot-status.sh     # Проверка статуса
+│   ├── test-proxy.sh               # Тесты прокси
+│   └── refresh-copilot-token.sh    # Базовое обновление
 │
-└── 📋 Вспомогательные файлы
-    ├── .env.example                # Шаблон конфигурации
-    ├── .gitignore                  # Защита чувствительных данных
-    └── PROXY_README.md             # Оригинальная документация
+└── 🔐 Конфигурация (в .gitignore)
+    ├── .env                        # Локальная конфигурация ❌ не коммитить
+    └── ~/.openclaw/credentials/    # Токены ❌ не коммитить
 ```
+
+## 📍 Как запускать скрипты
+
+После реструктуризации все скрипты находятся в папке `scripts/`:
+
+```bash
+# Из корня проекта
+./scripts/start-copilot-proxy.sh
+./scripts/check-copilot-status.sh
+./scripts/force-refresh-copilot.sh
+
+# Скрипты автоматически находят исходный код в ../src/
+```
+
+**Важно:** Скрипты используют `dirname "$0"` для нахождения других файлов, поэтому их можно запускать из любой директории.
 
 ---
 

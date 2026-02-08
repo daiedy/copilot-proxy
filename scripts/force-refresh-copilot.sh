@@ -18,7 +18,7 @@ if openclaw models auth login-github-copilot --yes; then
     # Показываем статус
     echo ""
     echo "📊 Новый статус токена:"
-    node copilot-token-manager.js
+    node "$(dirname "$0")/../src/copilot-token-manager.js"
     
 else
     echo "❌ Ошибка обновления токена"

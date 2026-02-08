@@ -37,7 +37,7 @@ openclaw models auth login-github-copilot
 
 ```bash
 cd ~/github-copilot-proxy
-./start-copilot-proxy.sh
+./scripts/start-copilot-proxy.sh
 ```
 
 Готово! Прокси работает на `http://127.0.0.1:3333`
@@ -48,12 +48,12 @@ cd ~/github-copilot-proxy
 
 | Команда | Что делает |
 |---------|-----------|
-| `./start-copilot-proxy.sh` | Запуск прокси с проверкой токена |
-| `./check-copilot-status.sh` | Проверка статуса прокси и токена |
-| `./force-refresh-copilot.sh` | Обновить токен прямо сейчас |
-| `./test-proxy.sh` | Запустить тестовый запрос |
-| `./proxy-control.sh start` | Альтернативный запуск |
-| `./proxy-control.sh stop` | Остановить прокси |
+| `./scripts/start-copilot-proxy.sh` | Запуск прокси с проверкой токена |
+| `./scripts/check-copilot-status.sh` | Проверка статуса прокси и токена |
+| `./scripts/force-refresh-copilot.sh` | Обновить токен прямо сейчас |
+| `./scripts/test-proxy.sh` | Запустить тестовый запрос |
+| `./scripts/proxy-control.sh start` | Альтернативный запуск |
+| `./scripts/proxy-control.sh stop` | Остановить прокси |
 
 ---
 
@@ -254,27 +254,27 @@ openclaw --version
 ```
 github-copilot-proxy/
 │
-├── 📄 Документация
+├── 📄 Документация (в корне)
 │   ├── README.md              ← Ты здесь
 │   ├── SETUP.md               ← Детальная инструкция
 │   ├── BEST_PRACTICES.md      ← Стандарты разработки
 │   ├── .gitignore             ← Защита от утечек
-│   └── .env.example           ← Шаблон конфигурации
+│   ├── .env.example           ← Шаблон конфигурации
+│   └── PROXY_README.md        ← Оригинальная документация
 │
-├── 🎯 Основные скрипты
-│   ├── copilot-proxy.js       ← Основной сервер
-│   ├── openclaw-proxy.js      ← Альтернативная версия
-│   └── copilot-token-manager.js ← Управление токенами
+├── 📦 src/                    ← Основной исходный код
+│   ├── copilot-proxy.js       ← Основной прокси-сервер
+│   ├── openclaw-proxy.js      ← Альтернативная реализация
+│   ├── copilot-token-manager.js ← Управление токенами
+│   └── copilot-proxy-additions.js ← Расширения
 │
-├── 🚀 Утилиты запуска (скрипты .sh)
-│   ├── start-copilot-proxy.sh
-│   ├── proxy-control.sh
-│   └── force-refresh-copilot.sh
-│
-└── ✅ Проверки и тесты
-    ├── check-copilot-status.sh
-    ├── test-proxy.sh
-    └── copilot-proxy-additions.js
+└── 🚀 scripts/                ← Утилиты и скрипты
+    ├── start-copilot-proxy.sh ← Запуск с автопроверкой
+    ├── force-refresh-copilot.sh ← Обновление токена
+    ├── proxy-control.sh       ← Управление процессом
+    ├── check-copilot-status.sh ← Проверка статуса
+    ├── test-proxy.sh          ← Тестирование
+    └── refresh-copilot-token.sh ← Базовое обновление
 ```
 
 ---
@@ -292,13 +292,13 @@ github-copilot-proxy/
 
 ### Первый запуск?
 1. Начни с [SETUP.md](./SETUP.md) для пошаговой инструкции
-2. Запусти `./check-copilot-status.sh` для проверки
+2. Запусти `./scripts/check-copilot-status.sh` для проверки
 3. Попробуй примеры выше
 
 ### Что-то не работает?
 1. Проверь раздел "🐛 Решение проблем" выше
 2. Посмотри логи: `tail -f ~/.openclaw/workspace/copilot-proxy*.log`
-3. Запусти `./force-refresh-copilot.sh` для обновления токена
+3. Запусти `./scripts/force-refresh-copilot.sh` для обновления токена
 
 ### Хочешь развивать проект?
 - Читай [BEST_PRACTICES.md](./BEST_PRACTICES.md) для стандартов

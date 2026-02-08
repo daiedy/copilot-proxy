@@ -2,8 +2,9 @@
 
 # Скрипт запуска GitHub Copilot Proxy с автообновлением токенов
 
-PROXY_SCRIPT="$(dirname "$0")/copilot-proxy.js"
-TOKEN_MANAGER="$(dirname "$0")/copilot-token-manager.js"
+SCRIPT_DIR="$(dirname "$0")"
+PROXY_SCRIPT="$SCRIPT_DIR/../src/copilot-proxy.js"
+TOKEN_MANAGER="$SCRIPT_DIR/../src/copilot-token-manager.js"
 LOG_FILE="$HOME/.openclaw/workspace/copilot-proxy-startup.log"
 
 log() {
