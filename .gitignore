@@ -1,0 +1,47 @@
+# Sensitive credentials and tokens
+.env
+.env.local
+.env.*.local
+credentials/
+tokens/
+*.token
+*.key
+*.pem
+
+# User-specific configuration
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs and debugging
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Node modules
+node_modules/
+package-lock.json
+yarn.lock
+
+# Runtime data
+*.pid
+*.seed
+*.pid.lock
+
+# Cache
+.cache/
+coverage/
+.nyc_output/
+
+# OS specific
+Thumbs.db
+.vscode-test/
+
+# Local environment
+.localenv
+*.local
