@@ -13,18 +13,128 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const PROXY_PORT = 3333;
+const PROXY_PORT = process.env.PROXY_PORT || 3000;
 const OPENCLAW_TOKEN_PATH = path.join(os.homedir(), '.openclaw', 'credentials', 'github-copilot.token.json');
 const GITHUB_API_BASE = 'api.githubcopilot.com';
 
+// Auto-refresh: обновлять Copilot токен за 5 минут до истечения
+const TOKEN_REFRESH_BUFFER_MS = 5 * 60 * 1000;
+let refreshTimer = null;
+let isRefreshing = false;
+
+/**
+ * HTTPS GET helper
+ */
+function httpsGet(hostname, urlPath, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const options = {
+      hostname,
+      path: urlPath,
+      method: 'GET',
+      headers: { 'Accept': 'application/json', ...headers }
+    };
+    const req = https.request(options, (res) => {
+      let data = '';
+      res.on('data', chunk => data += chunk);
+      res.on('end', () => {
+        try { resolve(JSON.parse(data)); }
+        catch { resolve(data); }
+      });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+/**
+ * Обменивает OAuth токен на свежий Copilot API токен
+ */
+async function refreshCopilotToken(oauthToken) {
+  const copilotResponse = await httpsGet('api.github.com', '/copilot_internal/v2/token', {
+    'Authorization': `token ${oauthToken}`,
+    'User-Agent': 'GithubCopilot/1.245.0',
+    'Editor-Version': 'vscode/1.95.0',
+    'Editor-Plugin-Version': 'copilot/1.245.0'
+  });
+  
+  if (!copilotResponse.token) {
+    throw new Error('Failed to refresh Copilot token: ' + JSON.stringify(copilotResponse));
+  }
+  
+  return {
+    token: copilotResponse.token,
+    expiresAt: copilotResponse.expires_at ? copilotResponse.expires_at * 1000 : Date.now() + 30 * 60 * 1000
+  };
+}
+
+/**
+ * Автоматическое обновление токена
+ */
+async function autoRefreshToken() {
+  if (isRefreshing) return;
+  isRefreshing = true;
+  
+  try {
+    const tokenData = JSON.parse(fs.readFileSync(OPENCLAW_TOKEN_PATH, 'utf8'));
+    
+    if (!tokenData.oauthToken) {
+      console.log('⚠️  No OAuth token saved — auto-refresh unavailable.');
+      console.log('   Re-run: node scripts/get-copilot-token.js');
+      isRefreshing = false;
+      return;
+    }
+    
+    console.log('🔄 Auto-refreshing Copilot token...');
+    const fresh = await refreshCopilotToken(tokenData.oauthToken);
+    
+    // Обновляем файл, сохраняя oauthToken
+    const updated = {
+      ...tokenData,
+      token: fresh.token,
+      expiresAt: fresh.expiresAt,
+      refreshedAt: Date.now()
+    };
+    
+    fs.writeFileSync(OPENCLAW_TOKEN_PATH, JSON.stringify(updated, null, 2));
+    
+    const expiresInMin = Math.floor((fresh.expiresAt - Date.now()) / 1000 / 60);
+    console.log(`✓ Token refreshed! Expires in ${expiresInMin} min`);
+    
+    // Планируем следующее обновление
+    scheduleTokenRefresh(fresh.expiresAt);
+  } catch (error) {
+    console.error('✗ Auto-refresh failed:', error.message);
+    // Пробуем снова через 2 минуты
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(autoRefreshToken, 2 * 60 * 1000);
+  } finally {
+    isRefreshing = false;
+  }
+}
+
+/**
+ * Планирует обновление токена за 5 минут до истечения
+ */
+function scheduleTokenRefresh(expiresAt) {
+  if (refreshTimer) clearTimeout(refreshTimer);
+  
+  const refreshAt = expiresAt - TOKEN_REFRESH_BUFFER_MS;
+  const delayMs = Math.max(refreshAt - Date.now(), 10 * 1000); // минимум 10 сек
+  const delayMin = Math.floor(delayMs / 1000 / 60);
+  
+  console.log(`⏰ Next token refresh in ${delayMin} min`);
+  refreshTimer = setTimeout(autoRefreshToken, delayMs);
+}
+
 /**
  * Загружает GitHub Copilot токен из OpenClaw credentials
+ * Автоматически обновляет если истёк и есть OAuth токен
  */
 function getGitHubCopilotToken() {
   try {
     if (!fs.existsSync(OPENCLAW_TOKEN_PATH)) {
       console.error('✗ GitHub Copilot token не найден:', OPENCLAW_TOKEN_PATH);
-      console.error('  Запустите: openclaw models auth login-github-copilot');
+      console.error('  Запустите: node scripts/get-copilot-token.js');
       return null;
     }
     
@@ -37,7 +147,12 @@ function getGitHubCopilotToken() {
     
     // Проверяем срок действия
     if (tokenData.expiresAt && tokenData.expiresAt < Date.now()) {
-      console.error('✗ Token истёк. Обновите: openclaw models auth login-github-copilot');
+      if (tokenData.oauthToken) {
+        console.log('⏳ Token expired — triggering auto-refresh...');
+        autoRefreshToken(); // async, will update file in background
+      } else {
+        console.error('✗ Token истёк. Запустите: node scripts/get-copilot-token.js');
+      }
       return null;
     }
     
@@ -157,28 +272,40 @@ let tokenExpiresAt = 0;
 async function getValidCopilotToken() {
   const now = Date.now();
   
-  // Всегда перезагружаем токен из файла (OpenClaw обновляет его автоматически)
-  const tokenData = (() => {
-    try {
-      const data = JSON.parse(require('fs').readFileSync(OPENCLAW_TOKEN_PATH, 'utf8'));
-      return data;
-    } catch (error) {
-      return null;
-    }
-  })();
+  // Читаем токен из файла
+  let tokenData;
+  try {
+    tokenData = JSON.parse(fs.readFileSync(OPENCLAW_TOKEN_PATH, 'utf8'));
+  } catch (error) {
+    throw new Error('No Copilot token file found. Run: node scripts/get-copilot-token.js');
+  }
   
   if (!tokenData || !tokenData.token) {
     throw new Error('No Copilot token available');
   }
   
-  // Проверяем срок действия
+  // Если токен истёк — пробуем обновить прямо сейчас (синхронно ждём)
   if (tokenData.expiresAt && tokenData.expiresAt < now) {
-    throw new Error('Copilot token expired. Please re-authenticate: openclaw models auth login-github-copilot');
+    if (tokenData.oauthToken) {
+      console.log('⏳ Token expired — refreshing on-the-fly...');
+      try {
+        const fresh = await refreshCopilotToken(tokenData.oauthToken);
+        const updated = { ...tokenData, token: fresh.token, expiresAt: fresh.expiresAt, refreshedAt: Date.now() };
+        fs.writeFileSync(OPENCLAW_TOKEN_PATH, JSON.stringify(updated, null, 2));
+        console.log('✓ Token refreshed on-the-fly!');
+        scheduleTokenRefresh(fresh.expiresAt);
+        return fresh.token;
+      } catch (err) {
+        throw new Error('Token expired and refresh failed: ' + err.message);
+      }
+    }
+    throw new Error('Copilot token expired. Run: node scripts/get-copilot-token.js');
   }
   
   const remainingMinutes = Math.floor((tokenData.expiresAt - now) / 1000 / 60);
-  if (remainingMinutes < 5) {
-    console.log(`⚠️  Token expires in ${remainingMinutes} minutes. Consider re-authenticating.`);
+  if (remainingMinutes < 5 && tokenData.oauthToken && !isRefreshing) {
+    // Запускаем фоновое обновление
+    autoRefreshToken();
   }
   
   return tokenData.token;
@@ -374,15 +501,35 @@ server.listen(PROXY_PORT, '127.0.0.1', async () => {
   console.log('   No VS Code extension required!');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
   
-  // Проверяем токен при старте
+  // Проверяем токен при старте и планируем auto-refresh
   try {
-    const token = getGitHubCopilotToken();
-    if (token) {
+    const tokenData = fs.existsSync(OPENCLAW_TOKEN_PATH)
+      ? JSON.parse(fs.readFileSync(OPENCLAW_TOKEN_PATH, 'utf8'))
+      : null;
+    
+    if (tokenData && tokenData.token) {
+      const expiresInMin = tokenData.expiresAt
+        ? Math.floor((tokenData.expiresAt - Date.now()) / 1000 / 60)
+        : '?';
+      
       console.log('✓ GitHub Copilot token found');
+      console.log(`  Expires in: ${expiresInMin} min`);
+      console.log(`  Auto-refresh: ${tokenData.oauthToken ? 'ENABLED ✓' : 'DISABLED (no OAuth token)'}`);
+      
+      if (tokenData.oauthToken && tokenData.expiresAt) {
+        if (tokenData.expiresAt < Date.now()) {
+          // Токен уже истёк — обновляем сейчас
+          autoRefreshToken();
+        } else {
+          // Планируем обновление заранее
+          scheduleTokenRefresh(tokenData.expiresAt);
+        }
+      }
+      
       console.log('\n🚀 Ready to proxy requests!\n');
     } else {
       console.log('⚠️  No GitHub token found');
-      console.log('   Run: openclaw models auth login-github-copilot\n');
+      console.log('   Run: node scripts/get-copilot-token.js\n');
     }
   } catch (error) {
     console.error('✗ Token validation failed:', error.message);
